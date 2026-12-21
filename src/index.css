@@ -1,0 +1,8 @@
+html, body, #root { width: 100%; min-height: 100%; margin: 0; }
+#root { min-height: 100vh; }
+
+
+/* .active-line-highlight {
+  background-color: rgba(14, 99, 156, 0.4);
+  border-left: 4px solid #3794ff;
+} */
