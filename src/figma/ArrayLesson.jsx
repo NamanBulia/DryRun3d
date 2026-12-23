@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import Array3D from "./Array3D.jsx";
+import ArrayIsometric from "./ArrayIsometric.jsx";
 import { parseArray, createArraySteps } from "./algorithms/array.js";
 import { createArrayOperation } from "./algorithms/arrayOperations.js";
 
@@ -86,93 +86,6 @@ function buildRun(input, indexInput, operation, updateInput) {
   };
 }
 
-function ArrayChart({ values, activeIndex }) {
-  const max = Math.max(0, ...values);
-  const min = Math.min(0, ...values);
-
-  const range = max - min || 1;
-  const scale = 207 / range;
-  const baseline =
-    range === 1 && max === 0 && min === 0 ? 290 : 83 + max * scale;
-
-  const width = Math.max(788, values.length * 90 + 248);
-
-  const barWidth = 70;
-  const gap = 20;
-
-  const totalWidth = values.length * barWidth + (values.length - 1) * gap;
-
-  const startX = (width - totalWidth) / 2;
-
-  return (
-    <div className="al-chart-scroll">
-      <svg
-        viewBox={`0 0 ${width} 326`}
-        style={{
-          minWidth: values.length > 6 ? width : 0,
-        }}
-        role="img"
-        aria-label="Array indexed values"
-      >
-        <line
-          x1={startX - 9}
-          x2={startX + totalWidth + 9}
-          y1={baseline}
-          y2={baseline}
-          stroke="#181815"
-          strokeWidth="1"
-        />
-
-        {values.map((value, index) => {
-          const x = startX + index * (barWidth + gap);
-          const height = Math.abs(value) * scale;
-
-          const y = value >= 0 ? baseline - height : baseline;
-
-          const active = index === activeIndex;
-
-          return (
-            <g key={index}>
-              <rect
-                x={x}
-                y={y}
-                width={barWidth}
-                height={Math.max(height, 1)}
-                rx="4"
-                fill={active ? "#ff8a1f" : "#e7e1d4"}
-                stroke="#181815"
-                strokeWidth="0.7"
-              />
-
-              <text
-                x={x + barWidth / 2}
-                y={value >= 0 ? y - 10 : y + height + 14}
-                textAnchor="middle"
-                fontFamily="IBM Plex Mono, monospace"
-                fontSize="12"
-                fill="#181815"
-              >
-                {value}
-              </text>
-
-              <text
-                x={x + barWidth / 2}
-                y="319"
-                textAnchor="middle"
-                fontFamily="IBM Plex Mono, monospace"
-                fontSize="10"
-                fill="#58544a"
-              >
-                {String(index).padStart(2, "0")}
-              </text>
-            </g>
-          );
-        })}
-      </svg>
-    </div>
-  );
-}
-
 export default function ArrayLesson() {
   const [input, setInput] = useState("7, 3, 9, 2, 5, 4");
   const [index, setIndex] = useState("2");
@@ -183,7 +96,6 @@ export default function ArrayLesson() {
   );
 
   const [step, setStep] = useState(0);
-  const [viewMode, setViewMode] = useState("2D");
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(1);
   const [error, setError] = useState("");
@@ -347,75 +259,38 @@ export default function ArrayLesson() {
           <section className="al-panel al-visualization">
             <div className="al-panel-title">
               <span>VISUALIZATION</span>
-              <div style={{ display: "flex", gap: 4 }}>
-                <button
-                  className={viewMode === "2D" ? "al-primary" : ""}
-                  onClick={() => setViewMode("2D")}
-                  aria-pressed={viewMode === "2D"}
-                >
-                  2D
-                </button>
-
-                <button
-                  className={viewMode === "3D" ? "al-primary" : ""}
-                  onClick={() => setViewMode("3D")}
-                  aria-pressed={viewMode === "3D"}
-                >
-                  3D
-                </button>
-              </div>
             </div>
 
             <div className="al-stage">
-              <div className="al-stage-heading">
-                <span>ARRAY / INDEXED VALUES</span>
-                <span>● CURRENT INDEX</span>
-              </div>
+  <div className="al-stage-heading">
+    <span>ARRAY / INDEXED VALUES</span>
+    <span>● CURRENT INDEX</span>
+  </div>
 
-              {current.array.length === 0 ? (
-                <div
-                  style={{
-                    position: "absolute",
-                    inset: 0,
-                    display: "grid",
-                    placeContent: "center",
-                    textAlign: "center",
-                  }}
-                >
-                  <h2>Empty array</h2>
-                  <p>There are no elements remaining.</p>
-                  <code>[]</code>
-                </div>
-              ) : viewMode === "2D" ? (
-                <ArrayChart
-                  values={current.array}
-                  activeIndex={current.activeIndex}
-                />
-              ) : (
-                <Array3D
-                  values={current.array}
-                  activeIndex={current.activeIndex}
-                />
-              )}
-
-              <div className="al-cells">
-                {current.array.map((value, index) => (
-                  <div className="al-cell" key={index}>
-                    <div
-                      className={
-                        index === current.activeIndex
-                          ? "al-cell-value active"
-                          : "al-cell-value"
-                      }
-                    >
-                      {value}
-                    </div>
-
-                    <small>{index}</small>
-                  </div>
-                ))}
-              </div>
-            </div>
+  {current.array.length === 0 ? (
+    <div
+      style={{
+        position: "absolute",
+        inset: 0,
+        display: "grid",
+        placeContent: "center",
+        textAlign: "center",
+      }}
+    >
+      <h2>Empty array</h2>
+      <p>There are no elements remaining.</p>
+      <code>[]</code>
+    </div>
+  ) : (
+    <ArrayIsometric
+      values={current.array}
+      activeIndex={current.activeIndex}
+      transfer={current.transfer}
+      previousValues={steps[step - 1]?.array ?? []}
+      step={step}
+    />
+  )}
+</div>
 
             <div className="al-explanation" aria-live="polite">
               <span className="al-step-badge">

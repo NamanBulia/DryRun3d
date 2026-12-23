@@ -29,7 +29,8 @@ export function createArrayOperation(
     explanation,
     activeIndex = null,
     variables = {},
-    output
+    output,
+    transfer = null
   ) {
     steps.push({
       line,
@@ -37,6 +38,11 @@ export function createArrayOperation(
       activeIndex,
       variables: { ...variables },
       explanation,
+
+      transfer: transfer
+        ? { ...transfer }
+        : null,
+
       ...(output === undefined
         ? {}
         : { output: [...output] })
@@ -172,6 +178,13 @@ export function createArrayOperation(
         {
           i: index,
           j
+        },
+        undefined,
+        {
+          type: "copy",
+          from: j - 1,
+          to: j,
+          value: A[j]
         }
       );
     }
@@ -251,6 +264,13 @@ export function createArrayOperation(
         {
           i: index,
           j
+        },
+        undefined,
+        {
+          type: "copy",
+          from: j + 1,
+          to: j,
+          value: A[j]
         }
       );
     }

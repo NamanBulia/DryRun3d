@@ -309,3 +309,58 @@ test("Reject insertion beyond array limit", () => {
     );
   });
 });
+
+test("Insertion records copy direction", () => {
+  const run = createArrayOperation(
+    [4, 1, 3, 2],
+    2,
+    "insert",
+    9
+  );
+
+  const transfers = run.steps
+    .filter(step => step.transfer)
+    .map(step => step.transfer);
+
+  assert.deepEqual(transfers, [
+    {
+      type: "copy",
+      from: 3,
+      to: 4,
+      value: 2
+    },
+    {
+      type: "copy",
+      from: 2,
+      to: 3,
+      value: 3
+    }
+  ]);
+});
+
+test("Deletion records copy direction", () => {
+  const run = createArrayOperation(
+    [4, 1, 3, 2],
+    1,
+    "delete"
+  );
+
+  const transfers = run.steps
+    .filter(step => step.transfer)
+    .map(step => step.transfer);
+
+  assert.deepEqual(transfers, [
+    {
+      type: "copy",
+      from: 2,
+      to: 1,
+      value: 3
+    },
+    {
+      type: "copy",
+      from: 3,
+      to: 2,
+      value: 2
+    }
+  ]);
+});
