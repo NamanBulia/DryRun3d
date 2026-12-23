@@ -4,6 +4,7 @@ const fs = require("node:fs/promises");
 const os = require("node:os");
 const path = require("node:path");
 const { execFile, spawn } = require("node:child_process");
+const { buildTraceEvents } = require("./traceEvents");
 const { promisify } = require("node:util");
 
 const {
@@ -1767,7 +1768,6 @@ function runGdbTrace(
 // PYTHON TRACE ENGINE (Milestone 6)
 // ------------------------------------------------------
 
-
 function runPythonTrace(code, rawStdin = "") {
   return new Promise((resolve, reject) => {
     const runnerScript = `
@@ -1903,7 +1903,15 @@ operators = {
     'Div': ('/', operator.truediv),
     'FloorDiv': ('//', operator.floordiv),
     'Mod': ('%', operator.mod),
-    'Pow': ('**', operator.pow)
+    'Pow': ('**', operator.pow),
+
+    'IAdd': ('+', operator.iadd),
+    'ISub': ('-', operator.isub),
+    'IMult': ('*', operator.imul),
+    'IDiv': ('/', operator.itruediv),
+    'IFloorDiv': ('//', operator.ifloordiv),
+    'IMod': ('%', operator.imod),
+    'IPow': ('**', operator.ipow)
 }
 
 
@@ -1933,8 +1941,42 @@ class CalculationTransformer(ast.NodeTransformer):
     def visit_Match(self, node):
         return node
 
-    def visit_BinOp(self, node):
+    def visit_AugAssign(self, node):
+        node = self.generic_visit(node)
 
+        kind = 'I' + type(node.op).__name__
+
+        if (
+            kind not in operators
+            or not isinstance(node.target, ast.Name)
+        ):
+            return node
+
+        call = ast.Call(
+            func=ast.Name(
+                id=helper_name,
+                ctx=ast.Load()
+            ),
+            args=[
+                ast.Constant(kind),
+                ast.Name(
+                    id=node.target.id,
+                    ctx=ast.Load()
+                ),
+                node.value,
+                ast.Constant(node.lineno)
+            ],
+            keywords=[]
+        )
+
+        assignment = ast.Assign(
+            targets=[node.target],
+            value=call
+        )
+
+        return ast.copy_location(assignment, node)
+
+    def visit_BinOp(self, node):
         node = self.generic_visit(node)
 
         kind = type(node.op).__name__
@@ -2069,24 +2111,17 @@ print(json.dumps({
 }))
 `;
 
-    const py = spawn(
-      "python",
-      ["-u", "-c", runnerScript],
-      {
-        windowsHide: true,
+    const py = spawn("python", ["-u", "-c", runnerScript], {
+      windowsHide: true,
 
-        stdio: ["pipe", "pipe", "pipe"],
+      stdio: ["pipe", "pipe", "pipe"],
 
-        env: {
-          ...process.env,
+      env: {
+        ...process.env,
 
-          DRYRUN_USER_CODE: Buffer.from(
-            code,
-            "utf8"
-          ).toString("base64"),
-        },
-      }
-    );
+        DRYRUN_USER_CODE: Buffer.from(code, "utf8").toString("base64"),
+      },
+    });
 
     if (py.stdin) {
       py.stdin.on("error", () => {});
@@ -2096,88 +2131,54 @@ print(json.dumps({
     let stderrData = "";
 
     const timer = setTimeout(() => {
-
       py.kill();
 
       reject(
-        new Error(
-          "Python execution timed out. Check for infinite loops."
-        )
+        new Error("Python execution timed out. Check for infinite loops."),
       );
-
     }, 12000);
 
     py.on("error", (error) => {
-
       clearTimeout(timer);
 
       reject(error);
-
     });
 
     py.stdout.on("data", (chunk) => {
-
       stdoutData += chunk.toString("utf8");
-
     });
 
     py.stderr.on("data", (chunk) => {
-
       stderrData += chunk.toString("utf8");
-
     });
 
     py.on("close", (code) => {
-
       clearTimeout(timer);
 
       try {
-
-        const parsed = JSON.parse(
-          stdoutData.trim()
-        );
+        const parsed = JSON.parse(stdoutData.trim());
 
         if (!parsed.ok) {
-
-          reject(
-            new Error(
-              parsed.message ||
-              "Python execution failed."
-            )
-          );
-
+          reject(new Error(parsed.message || "Python execution failed."));
         } else {
-
           resolve(parsed);
-
         }
-
       } catch {
-
         reject(
           new Error(
-            stderrData ||
-            stdoutData ||
-            "Python exited with code " + code
-          )
+            stderrData || stdoutData || "Python exited with code " + code,
+          ),
         );
-
       }
-
     });
 
     if (rawStdin && py.stdin) {
-
       py.stdin.write(rawStdin);
 
       py.stdin.end();
-
     } else if (py.stdin) {
-
       py.stdin.end();
-
     }
-
   });
 }
 
@@ -3554,6 +3555,7 @@ app.post("/api/trace", async (req, res) => {
 
       return res.json({
         ...trace,
+        events: buildTraceEvents(trace.snapshots),
         detectedParams,
         language: "python",
       });
@@ -3650,6 +3652,8 @@ app.post("/api/trace", async (req, res) => {
     if (!execution.ok) {
       trace.executionMessage = execution.message;
     }
+
+    trace.events = buildTraceEvents(trace.snapshots);
 
     return res.json(trace);
   } catch (error) {

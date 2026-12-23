@@ -453,3 +453,93 @@ int main() {
     )
   );
 });
+
+test("Python augmented addition records real operands", async () => {
+    const result = await request("/api/trace", {
+        language: "python",
+        code: "a = [4, 1, 3, 2]\ntotal = 0\nfor x in a:\n    total += x\nprint(total)"
+    });
+
+    assert.equal(result.data.ok, true);
+    assert.equal(result.data.stdout.trim(), "10");
+
+    const calculations = result.data.events
+        .filter(event => event.kind === "calculation")
+        .map(event => event.calculation);
+
+    assert.deepEqual(
+        calculations.map(c => [
+            c.left,
+            c.right,
+            c.result
+        ]),
+        [
+            ["0", "4", "4"],
+            ["4", "1", "5"],
+            ["5", "3", "8"],
+            ["8", "2", "10"]
+        ]
+    );
+
+    assert.equal(
+        result.data.events.length,
+        result.data.snapshots.length
+    );
+});
+
+
+test("Python augmented addition preserves list aliasing", async () => {
+    const result = await request("/api/trace", {
+        language: "python",
+        code: "a = [1]\nb = a\na += [2]\nprint(b)"
+    });
+
+    assert.equal(result.data.ok, true);
+    assert.equal(result.data.stdout.trim(), "[1, 2]");
+});
+
+
+test("Normalized events respect recorded frame identity", () => {
+    const { buildTraceEvents } = require("../traceEvents");
+
+    const events = buildTraceEvents([
+        {
+            phase: "before",
+            frameId: 1,
+            variables: { x: "1" }
+        },
+        {
+            phase: "before",
+            frameId: 2,
+            variables: { x: "8" }
+        },
+        {
+            phase: "return",
+            frameId: 2,
+            variables: { x: "8" },
+            returnValue: "8"
+        },
+        {
+            phase: "before",
+            frameId: 1,
+            variables: { x: "2" }
+        },
+        {
+            phase: "source-stop",
+            variables: { x: "9" }
+        }
+    ]);
+
+    assert.deepEqual(events[1].changes, []);
+
+    assert.deepEqual(events[3].changes, [
+        {
+            name: "x",
+            type: "changed",
+            before: "1",
+            after: "2"
+        }
+    ]);
+
+    assert.deepEqual(events[4].changes, []);
+});

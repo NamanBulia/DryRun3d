@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, useCallback } from "react";
+import { useEffect, useMemo, useRef, useState, useCallback, useSyncExternalStore } from "react";
 import StepExplanation from "./StepExplanation";
 import Editor from "@monaco-editor/react";
 import * as THREE from "three";
@@ -46,6 +46,26 @@ import {
 } from "lucide-react";
 import "./App.css";
 import "./StudioRedesign.css";
+import Home from "./Home.jsx";
+
+function subscribe(callback) {
+  window.addEventListener("hashchange", callback);
+  return () => window.removeEventListener("hashchange", callback);
+}
+
+function getSnapshot() {
+  return window.location.hash || "#/";
+}
+
+export function Root() {
+  const route = useSyncExternalStore(subscribe, getSnapshot);
+
+  if (route === "#/visualizer") {
+    return <App />;
+  }
+
+  return <Home route={route} />;
+}
 
 const API_BASE = "http://localhost:3001";
 
@@ -4206,9 +4226,6 @@ export default function App() {
   const [isTestCaseOpen, setIsTestCaseOpen] = useState(true);
 
   const [languageOverride, setLanguageOverride] = useState("auto"); // "auto" | "cpp" | "python"
-  const [selectedPresetId, setSelectedPresetId] = useState(
-    "smallest-range-k-lists",
-  );
   const [presetMenuOpen, setPresetMenuOpen] = useState(false);
 
   // Auto-detect language directly from code (with optional manual override)
@@ -4451,7 +4468,6 @@ export default function App() {
   }, [code]);
 
   const handleSelectPreset = useCallback((preset) => {
-    setSelectedPresetId(preset.id);
     setCode(preset.code);
     if (editorRef.current) {
       editorRef.current.setValue(preset.code);
@@ -4870,7 +4886,6 @@ export default function App() {
   const traceCode = useCallback(
     async (
       explicitCode,
-      autoPlay = false,
       explicitArgs = null,
       explicitStdin = null,
     ) => {
@@ -5228,7 +5243,7 @@ export default function App() {
           </button>
           <button
             className="btn-run"
-            onClick={() => traceCode(code, true)}
+            onClick={() => traceCode(code)}
             disabled={isTracing}
             title="Dry Run (Ctrl+Enter)"
           >
@@ -5322,7 +5337,7 @@ export default function App() {
             onPresetApply={handlePresetApply}
             rawStdin={rawStdin}
             onStdinChange={setRawStdin}
-            onRunTest={() => traceCode(code, true)}
+            onRunTest={() => traceCode(code)}
             isTracing={isTracing}
           />
         </section>
